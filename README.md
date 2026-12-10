@@ -25,7 +25,25 @@ jobs:
 
 The app records which `0-contrib` commit it rendered against in a **`.0-contrib-ref`** file (a full sha).
 The workflow re-renders against that pin and diffs — so a change to the standards doesn't silently rewrite
-the rules under a contributor; a bump bot advances the pin in its own PR.
+the rules under a contributor; `bump-agents.yml` advances the pin in its own PR.
+
+### `bump-agents.yml` — scheduled standards bump
+
+When `0-contrib`'s `main` advances past the app's pinned `.0-contrib-ref`, re-renders `AGENTS.md`, bumps the
+pin, and opens a PR. Call it on a schedule:
+
+```yaml
+# .github/workflows/bump-agents.yml
+name: bump-agents
+on:
+  schedule: [{ cron: '0 6 * * 1' }]   # Mondays 06:00 UTC
+  workflow_dispatch:
+jobs:
+  bump:
+    uses: forkable-co/0-common-actions/.github/workflows/bump-agents.yml@main
+```
+
+No token needed — `0-contrib` is public and the PR is opened with the app's `GITHUB_TOKEN`.
 
 ## Setup
 
