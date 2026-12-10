@@ -1,0 +1,87 @@
+name: rust-ci
+
+# Reusable Rust CI for a 0-suite backend: clippy as a gate, unit tests, and the RLS integration tier
+# against a Postgres service. Apps wire it up and override only what differs:
+#
+#   jobs:
+#     backend:
+#       uses: forkable-co/0-common-actions/.github/workflows/rust-ci.yml@main
+#       # defaults match plan0; override db_*/role_setup_sql/integration as needed.
+#
+# An app with no Postgres integration tier passes `integration: false` and `role_setup_sql: ''`.
+
+on:
+  workflow_call:
+    inputs:
+      postgres_image:
+        type: string
+        default: "postgres:18"
+      db_user:
+        type: string
+        default: "plan0"
+      db_password:
+        type: string
+        default: "plan0"
+      db_name:
+        type: string
+        default: "plan0"
+      database_url:
+        description: "Exported as DATABASE_URL (usually the NOSUPERUSER app role)."
+        type: string
+        default: "postgres://plan0_app:plan0_app@localhost:5432/plan0"
+      role_setup_sql:
+        description: "SQL run as the superuser to create the app role; empty to skip."
+        type: string
+        default: "db/init/01-app-role.sql"
+      integration:
+        description: "Run the ignored integration tier (cargo test -- --ignored)."
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: ${{ inputs.postgres_image }}
+        env:
+          POSTGRES_USER: ${{ inputs.db_user }}
+          POSTGRES_PASSWORD: ${{ inputs.db_password }}
+          POSTGRES_DB: ${{ inputs.db_name }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ${{ inputs.db_user }}"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: ${{ inputs.database_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Create non-superuser app role
+        if: ${{ inputs.role_setup_sql != '' }}
+        run: |
+          PGPASSWORD='${{ inputs.db_password }}' psql -h localhost -U '${{ inputs.db_user }}' \
+            -d '${{ inputs.db_name }}' -v ON_ERROR_STOP=1 -f '${{ inputs.role_setup_sql }}'
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Unit tests
+        run: cargo test
+
+      - name: Integration tests (Postgres)
+        if: ${{ inputs.integration }}
+        run: cargo test -- --ignored --test-threads=1

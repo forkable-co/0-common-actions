@@ -1,0 +1,48 @@
+name: web-ci
+
+# Reusable web build for a 0-suite frontend (pnpm). Apps wire it up:
+#
+#   jobs:
+#     web:
+#       uses: forkable-co/0-common-actions/.github/workflows/web-ci.yml@main
+#       # with:
+#       #   working_directory: web
+
+on:
+  workflow_call:
+    inputs:
+      working_directory:
+        type: string
+        default: "web"
+      node_version:
+        type: string
+        default: "22"
+      pnpm_version:
+        type: string
+        default: "10"
+      build_script:
+        description: "pnpm script to run after install (e.g. 'build' or 'tsc && build')."
+        type: string
+        default: "build"
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ inputs.pnpm_version }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node_version }}
+          cache: pnpm
+          cache-dependency-path: ${{ inputs.working_directory }}/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm ${{ inputs.build_script }}

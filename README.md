@@ -6,6 +6,30 @@ and inherited everywhere. The app-side counterpart of [`0-contrib`](https://gith
 
 ## Workflows
 
+### `rust-ci.yml` — backend clippy + tests + RLS integration
+
+Clippy (`-D warnings`), unit tests, and the ignored integration tier against a Postgres service. Apps wire
+it up and override only what differs (defaults match plan0):
+
+```yaml
+# .github/workflows/ci.yml
+jobs:
+  backend:
+    uses: forkable-co/0-common-actions/.github/workflows/rust-ci.yml@main
+    # with:
+    #   database_url: postgres://myapp_app:myapp_app@localhost:5432/myapp
+    #   role_setup_sql: db/init/01-app-role.sql   # '' to skip
+    #   integration: true
+```
+
+### `web-ci.yml` — frontend pnpm build
+
+```yaml
+  web:
+    uses: forkable-co/0-common-actions/.github/workflows/web-ci.yml@main
+    # with: { working_directory: web, build_script: build }
+```
+
 ### `check-agents.yml` — standards drift gate
 
 Fails a PR whose committed `AGENTS.md` is **missing, hand-edited, or out of date** with the pinned
