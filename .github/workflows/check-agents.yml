@@ -1,0 +1,56 @@
+name: check-agents
+
+# Reusable workflow: fail a PR whose committed AGENTS.md is missing, hand-edited, or out of date with the
+# pinned 0-contrib standards. Call it from an app repo:
+#
+#   jobs:
+#     check-agents:
+#       uses: forkable-co/0-common-actions/.github/workflows/check-agents.yml@main
+#       secrets:
+#         contrib_token: ${{ secrets.CONTRIB_RO_TOKEN }}
+#
+# The app pins which 0-contrib commit it renders against in a `.0-contrib-ref` file (a full sha; falls back
+# to `main`). A bump bot advances that pin + re-renders in its own PR.
+
+on:
+  workflow_call:
+    secrets:
+      contrib_token:
+        description: "Token with contents:read on forkable-co/0-contrib (org secret CONTRIB_RO_TOKEN)."
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check-agents:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the app repo
+        uses: actions/checkout@v4
+
+      - name: Resolve pinned 0-contrib ref
+        id: pin
+        run: echo "ref=$(cat .0-contrib-ref 2>/dev/null || echo main)" >> "$GITHUB_OUTPUT"
+
+      - name: Check out 0-contrib @ pinned ref
+        uses: actions/checkout@v4
+        with:
+          repository: forkable-co/0-contrib
+          ref: ${{ steps.pin.outputs.ref }}
+          token: ${{ secrets.contrib_token }}
+          path: .0-contrib
+
+      - name: Re-render AGENTS.md and fail on drift
+        run: |
+          set -euo pipefail
+          if [[ ! -f AGENTS.md ]]; then
+            echo "::error file=AGENTS.md::AGENTS.md is missing. Generate it: ../0-contrib/scripts/render-agents.sh > AGENTS.md"
+            exit 1
+          fi
+          ./.0-contrib/scripts/render-agents.sh .agents-this-repo.md > AGENTS.rendered.md
+          if ! diff -u AGENTS.md AGENTS.rendered.md; then
+            echo "::error file=AGENTS.md::AGENTS.md is out of date with 0-contrib @ ${{ steps.pin.outputs.ref }}. Re-render with ../0-contrib/scripts/render-agents.sh > AGENTS.md"
+            exit 1
+          fi
+          echo "AGENTS.md is in sync with 0-contrib @ ${{ steps.pin.outputs.ref }}"
