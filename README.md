@@ -21,23 +21,19 @@ on: [pull_request]
 jobs:
   check-agents:
     uses: forkable-co/0-common-actions/.github/workflows/check-agents.yml@main
-    secrets:
-      contrib_token: ${{ secrets.CONTRIB_RO_TOKEN }}
 ```
 
 The app records which `0-contrib` commit it rendered against in a **`.0-contrib-ref`** file (a full sha).
 The workflow re-renders against that pin and diffs — so a change to the standards doesn't silently rewrite
 the rules under a contributor; a bump bot advances the pin in its own PR.
 
-## One-time org setup (needs an admin — not done by this scaffold)
+## Setup
 
-Because the 0 repos are **private**, Actions in one repo cannot clone another without a token:
+`0-contrib` and this repo are **public** (standards + CI YAML, no secrets), so the gate needs **no token
+and no secret** — a public reusable workflow is callable by a private app, and it checks out the public
+`0-contrib` anonymously. The app repos stay private.
 
-1. **`CONTRIB_RO_TOKEN`** — add an **organization secret** (Settings ▸ Secrets ▸ Actions) that is a
-   fine-grained PAT or GitHub App token with **`contents: read` on `0-contrib`** only, exposed to the app
-   repos. The workflow passes it to `actions/checkout`.
-2. **Reusable-workflow access** — in this repo: Settings ▸ Actions ▸ General ▸ *Access* →
-   "Accessible from repositories owned by forkable-co", so apps may call these workflows.
-3. **Branch protection** — in each app, require the `check-agents` status check on `main`.
+The one remaining admin step, per app: add **branch protection** on `main` requiring the `check-agents`
+status check.
 
 MPL-2.0.

@@ -6,18 +6,13 @@ name: check-agents
 #   jobs:
 #     check-agents:
 #       uses: forkable-co/0-common-actions/.github/workflows/check-agents.yml@main
-#       secrets:
-#         contrib_token: ${{ secrets.CONTRIB_RO_TOKEN }}
 #
-# The app pins which 0-contrib commit it renders against in a `.0-contrib-ref` file (a full sha; falls back
-# to `main`). A bump bot advances that pin + re-renders in its own PR.
+# 0-contrib is public, so the checkout needs no token. The app pins which 0-contrib commit it renders
+# against in a `.0-contrib-ref` file (a full sha; falls back to `main`). A bump bot advances that pin +
+# re-renders in its own PR.
 
 on:
   workflow_call:
-    secrets:
-      contrib_token:
-        description: "Token with contents:read on forkable-co/0-contrib (org secret CONTRIB_RO_TOKEN)."
-        required: true
 
 permissions:
   contents: read
@@ -38,7 +33,6 @@ jobs:
         with:
           repository: forkable-co/0-contrib
           ref: ${{ steps.pin.outputs.ref }}
-          token: ${{ secrets.contrib_token }}
           path: .0-contrib
 
       - name: Re-render AGENTS.md and fail on drift
