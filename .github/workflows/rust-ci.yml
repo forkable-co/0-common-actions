@@ -6,7 +6,7 @@ name: rust-ci
 #   jobs:
 #     backend:
 #       uses: forkable-co/0-common-actions/.github/workflows/rust-ci.yml@main
-#       # defaults match plan0; override db_*/role_setup_sql/integration as needed.
+#       # example defaults below; override db_*/role_setup_sql/integration as needed.
 #
 # An app with no Postgres integration tier passes `integration: false` and `role_setup_sql: ''`.
 
@@ -18,17 +18,17 @@ on:
         default: "postgres:18"
       db_user:
         type: string
-        default: "plan0"
+        default: "app"
       db_password:
         type: string
-        default: "plan0"
+        default: "app"
       db_name:
         type: string
-        default: "plan0"
+        default: "app"
       database_url:
         description: "Exported as DATABASE_URL (usually the NOSUPERUSER app role)."
         type: string
-        default: "postgres://plan0_app:plan0_app@localhost:5432/plan0"
+        default: "postgres://app_app:app_app@localhost:5432/app"
       role_setup_sql:
         description: "SQL run as the superuser to create the app role; empty to skip."
         type: string
