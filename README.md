@@ -9,7 +9,7 @@ and inherited everywhere. The app-side counterpart of [`0-contrib`](https://gith
 ### `rust-ci.yml` — backend clippy + tests + RLS integration
 
 Clippy (`-D warnings`), unit tests, and the ignored integration tier against a Postgres service. Apps wire
-it up and override only what differs (defaults match plan0):
+it up and override only what differs (example defaults shown):
 
 ```yaml
 # .github/workflows/ci.yml
