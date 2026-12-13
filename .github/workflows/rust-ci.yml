@@ -63,6 +63,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 0-contrib core.md §9: an app's 0-libs crates must all sit at ONE rev (cargo keys a git source
+      # by ref string, so two revs of one repo become two package instances and sibling types stop
+      # unifying — "multiple different versions of crate …"). This fails the build before compiling.
+      - name: One 0-libs rev (0-contrib core.md §9)
+        run: |
+          set -euo pipefail
+          locks=$(git ls-files '*Cargo.lock')
+          if [ -z "$locks" ]; then echo "no Cargo.lock in tree — skipping §9 check"; exit 0; fi
+          revs=$(grep -hoE 'forkable-co/0-libs\?rev=[0-9a-f]+' $locks | sed 's/.*rev=//' | sort -u || true)
+          n=$(printf '%s' "$revs" | grep -c . || true)
+          if [ "$n" -gt 1 ]; then
+            echo "::error::core.md §9: all forkable-co/0-libs crates must share ONE rev; found $n:"
+            printf '  %s\n' "$revs"
+            exit 1
+          fi
+          echo "0-libs rev check OK ($n distinct rev)."
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
