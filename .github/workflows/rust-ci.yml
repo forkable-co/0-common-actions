@@ -1,7 +1,9 @@
 name: rust-ci
 
-# Reusable Rust CI for a 0-suite backend: clippy as a gate, unit tests, and the RLS integration tier
-# against a Postgres service. Apps wire it up and override only what differs:
+# Reusable Rust CI for a 0-suite backend: clippy as a gate, unit tests, the RLS integration tier
+# against a Postgres service, and (optionally) the cargo-deny licence gate folded in from
+# license-ci — pass `license_config` so it reuses this job's checkout and Rust cache rather than a
+# second runner. Apps wire it up and override only what differs:
 #
 #   jobs:
 #     backend:
@@ -37,6 +39,17 @@ on:
         description: "Run the ignored integration tier (cargo test -- --ignored)."
         type: boolean
         default: true
+      license_config:
+        description: >-
+          deny.toml path for an in-job cargo-deny licence check; empty to skip.
+          Set it to fold the separate license-ci job into this one, so the check
+          shares this job's checkout and warm Rust cache instead of a second runner.
+        type: string
+        default: ""
+      license_manifests:
+        description: "Newline-separated Cargo.toml paths for the licence check."
+        type: string
+        default: "Cargo.toml"
 
 permissions:
   contents: read
@@ -102,3 +115,25 @@ jobs:
       - name: Integration tests (Postgres)
         if: ${{ inputs.integration }}
         run: cargo test -- --ignored --test-threads=1
+
+      # Optional licence gate, folded in from license-ci so it reuses this job's
+      # checkout and Rust cache instead of spinning a second runner. Enabled by
+      # passing `license_config`; identical cargo-deny invocation to license-ci.
+      - name: Install cargo-deny
+        if: ${{ inputs.license_config != '' }}
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: cargo-deny check licenses
+        if: ${{ inputs.license_config != '' }}
+        env:
+          MANIFESTS: ${{ inputs.license_manifests }}
+          CONFIG: ${{ inputs.license_config }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$MANIFESTS" | while IFS= read -r m; do
+            [ -z "$m" ] && continue
+            echo "::group::cargo-deny ($m)"
+            cargo deny --manifest-path "$m" --config "$CONFIG" check licenses
+            echo "::endgroup::"
+          done
