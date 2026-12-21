@@ -7,6 +7,14 @@ name: web-ci
 #       uses: forkable-co/0-common-actions/.github/workflows/web-ci.yml@main
 #       # with:
 #       #   working_directory: web
+#
+# For a frontend that compiles a Rust/wasm crate as part of its build, set
+# rust_wasm: true + wasm_bindgen_version (match the wasm-bindgen crate), and any
+# apt_packages the build needs (e.g. brotli):
+#       # with:
+#       #   rust_wasm: true
+#       #   wasm_bindgen_version: "0.2.127"
+#       #   apt_packages: brotli
 
 on:
   workflow_call:
@@ -24,6 +32,18 @@ on:
         description: "pnpm script to run after install (e.g. 'build' or 'tsc && build')."
         type: string
         default: "build"
+      rust_wasm:
+        description: "Install a Rust + wasm32 + wasm-bindgen toolchain before building (for a frontend that compiles a Rust/wasm crate)."
+        type: boolean
+        default: false
+      wasm_bindgen_version:
+        description: "wasm-bindgen-cli version to install; match the wasm-bindgen crate. Required when rust_wasm is true."
+        type: string
+        default: ""
+      apt_packages:
+        description: "Extra apt packages to install before the build (space-separated), e.g. 'brotli'."
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -36,6 +56,22 @@ jobs:
         working-directory: ${{ inputs.working_directory }}
     steps:
       - uses: actions/checkout@v4
+      - name: Install Rust + wasm32 target
+        if: ${{ inputs.rust_wasm }}
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Cache Rust
+        if: ${{ inputs.rust_wasm }}
+        uses: Swatinem/rust-cache@v2
+      - name: Install wasm-bindgen-cli
+        if: ${{ inputs.rust_wasm }}
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@${{ inputs.wasm_bindgen_version }}
+      - name: Install extra apt packages
+        if: ${{ inputs.apt_packages != '' }}
+        run: sudo apt-get update && sudo apt-get install -y ${{ inputs.apt_packages }}
       - uses: pnpm/action-setup@v4
         with:
           version: ${{ inputs.pnpm_version }}
