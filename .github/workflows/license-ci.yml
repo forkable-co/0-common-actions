@@ -1,0 +1,50 @@
+name: license-ci
+
+# Reusable dependency-licence gate: cargo-deny enforces a shared deny.toml over one
+# or more Cargo workspaces (licensing.md — permissive / weak-copyleft, MPL-compatible;
+# no GPL/AGPL). Apps wire it up:
+#
+#   jobs:
+#     license:
+#       uses: forkable-co/0-common-actions/.github/workflows/license-ci.yml@main
+#       # with:
+#       #   manifests: |
+#       #     Cargo.toml
+#       #     crates/word0-wasm/Cargo.toml
+#       #   config: deny.toml
+
+on:
+  workflow_call:
+    inputs:
+      manifests:
+        description: "Newline-separated Cargo.toml paths to check."
+        type: string
+        default: "Cargo.toml"
+      config:
+        description: "Shared deny.toml path applied to every manifest."
+        type: string
+        default: "deny.toml"
+
+permissions:
+  contents: read
+
+jobs:
+  license:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: cargo-deny check licenses
+        env:
+          MANIFESTS: ${{ inputs.manifests }}
+          CONFIG: ${{ inputs.config }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$MANIFESTS" | while IFS= read -r m; do
+            [ -z "$m" ] && continue
+            echo "::group::cargo-deny ($m)"
+            cargo deny --manifest-path "$m" --config "$CONFIG" check licenses
+            echo "::endgroup::"
+          done
