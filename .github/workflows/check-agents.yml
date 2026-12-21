@@ -42,9 +42,19 @@ jobs:
             echo "::error file=AGENTS.md::AGENTS.md is missing. Generate it: ../0-contrib/scripts/render-agents.sh > AGENTS.md"
             exit 1
           fi
-          ./.0-contrib/scripts/render-agents.sh .agents-this-repo.md > AGENTS.rendered.md
+          # Render the skill to a scratch path so the committed copy isn't clobbered before we diff it.
+          skill=.claude/skills/standards/SKILL.md
+          SKILL_OUT=SKILL.rendered.md ./.0-contrib/scripts/render-agents.sh .agents-this-repo.md > AGENTS.rendered.md
           if ! diff -u AGENTS.md AGENTS.rendered.md; then
             echo "::error file=AGENTS.md::AGENTS.md is out of date with 0-contrib @ ${{ steps.pin.outputs.ref }}. Re-render with ../0-contrib/scripts/render-agents.sh > AGENTS.md"
             exit 1
           fi
-          echo "AGENTS.md is in sync with 0-contrib @ ${{ steps.pin.outputs.ref }}"
+          if [[ ! -f "$skill" ]]; then
+            echo "::error file=$skill::standards skill is missing. Re-render (render-agents.sh also writes $skill)."
+            exit 1
+          fi
+          if ! diff -u "$skill" SKILL.rendered.md; then
+            echo "::error file=$skill::standards skill is out of date or hand-edited vs 0-contrib @ ${{ steps.pin.outputs.ref }}. Re-render with ../0-contrib/scripts/render-agents.sh > AGENTS.md"
+            exit 1
+          fi
+          echo "AGENTS.md + standards skill are in sync with 0-contrib @ ${{ steps.pin.outputs.ref }}"
