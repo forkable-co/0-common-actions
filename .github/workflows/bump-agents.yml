@@ -40,7 +40,11 @@ jobs:
           latest="$(git -C .0-contrib rev-parse HEAD)"
           ./.0-contrib/scripts/render-agents.sh .agents-this-repo.md > AGENTS.md
           echo "$latest" > .0-contrib-ref
-          if git diff --quiet -- AGENTS.md .0-contrib-ref; then
+          # Stage the lean memory file, the pin, and the generated standards skill.
+          # Most standards now live in the skill, so a detail-only change touches it
+          # and NOT AGENTS.md — detect via the staged index so such bumps aren't skipped.
+          git add AGENTS.md .0-contrib-ref .claude/skills/standards/SKILL.md
+          if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Already up to date with 0-contrib @ $latest"
           else
@@ -59,7 +63,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          git add AGENTS.md .0-contrib-ref
           git commit -m "chore: bump 0-contrib standards to ${{ steps.render.outputs.short }}"
           git push -f origin "$branch"
           gh pr create \
