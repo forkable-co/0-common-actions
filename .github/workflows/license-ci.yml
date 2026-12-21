@@ -1,5 +1,10 @@
 name: license-ci
 
+# DEPRECATED: prefer folding this into rust-ci by passing `license_config` (and
+# `license_manifests`) to the backend job — that runs cargo-deny in the Rust job,
+# reusing its checkout and cache instead of a second runner. This standalone
+# workflow remains for repos that have no rust-ci job (or haven't migrated yet).
+#
 # Reusable dependency-licence gate: cargo-deny enforces a shared deny.toml over one
 # or more Cargo workspaces (licensing.md — permissive / weak-copyleft, MPL-compatible;
 # no GPL/AGPL). Apps wire it up:
